@@ -4,35 +4,39 @@ Esta sección documenta las decisiones de diseño tomadas durante el desarrollo 
 
 ---
 
-## Arquitectura basada en entidades
+## Arquitectura basada en ECS (Entity Component System)
 
-Se eligió un sistema basado en una clase abstracta `Entity` que representa cualquier objeto del juego con comportamiento, renderizado y colisiones.
+El sistema de entidades se refactorizó a un ECS. Ahora una entidad (Entity) es solo un contenedor genérico de componentes, sin lógica propia.
+Cada comportamiento (movimiento, colisión, renderizado, etc.) se implementa como un componente o un sistema que opera sobre componentes.
 
 **Ventajas:**
-- Facilita la herencia para distintos tipos de entidades (`Player`, `Enemy`, `Bullet`, `Pickup`, etc.).
-- Mejora la organización del código y el uso del polimorfismo.
-- Permite aplicar principios SOLID.
+- Desacoplamiento completo entre datos y comportamiento.
+- Reemplaza la herencia rígida por composición flexible.
+- Facilita agregar o quitar capacidades a una entidad simplemente añadiendo o removiendo componentes.
+- Permite escalar el proyecto con menos duplicación de código.
 
 ---
 
-## Sistema de colisiones con patrón Visitor
+## Componentes y Sistemas
 
-Inicialmente, las colisiones estaban acopladas con `instanceof`. Se decidió implementar el patrón **Visitor** para manejar interacciones entre entidades de manera desacoplada.
+- Componentes: encapsulan datos (HealthComponent, CollisionComponent, TransformComponent, etc.).
+- Sistemas: contienen la lógica y procesan entidades que poseen un conjunto específico de componentes (RenderSystem, CollisionSystem, MovementSystem, etc.).
 
 **Motivación:**
-- Mejor escalabilidad: agregar nuevas interacciones sin modificar el código existente.
-- Separación clara entre lógica de colisión y entidades.
+- Evitar el acoplamiento entre lógica y representación de los objetos.
+- Facilitar pruebas unitarias al poder testear sistemas por separado.
+- Mejorar la mantenibilidad y la extensión futura.
 
 ---
 
-## Sistema de gestión de texturas con `TextureManager`
+## Comunicación mediante EventBus
 
-Se centralizó la carga de texturas mediante `TextureManager`, que utiliza un `HashMap` y un `TextureDescriptor`.
+Se adoptó un EventBus para manejar comunicación desacoplada entre sistemas.
 
 **Ventajas:**
-- Evita la carga repetida de imágenes.
-- Mejora el rendimiento.
-- Permite retornar una imagen `placeholder` si una textura no se encuentra, evitando errores en tiempo de ejecución.
+- Reduce dependencias directas entre sistemas.
+- Mejora la claridad en el flujo de eventos del juego.
+- Facilita agregar nuevas reacciones sin modificar la lógica existente.
 
 ---
 
@@ -47,13 +51,13 @@ Se diseñó una clase `GameContext` para contener las dependencias principales d
 
 ---
 
-## Sistema de menús con jerarquía de pantallas
+## Sistema de colisiones en ECS
 
-Cada pantalla (`MenuScreen`, `SettingsScreen`, `GameScreen`, etc.) hereda de una clase base `Menu`.
+El patrón Visitor se descartó junto con la herencia de entidades.
+Ahora las colisiones se gestionan a través de un CollisionComponent y un CollisionSystem que:
 
-**Razón:**
-- Reutilización de comportamiento común (navegación, inputs, renderizado de opciones).
-- Facilita el mantenimiento y la adición de nuevas pantallas.
+- Detecta interacciones físicas.
+- Publica eventos al EventBus para que otros sistemas decidan la respuesta.
 
 ---
 
@@ -63,19 +67,21 @@ Operaciones (como la carga de imágenes) están rodeadas con `try-catch`, devolv
 
 ---
 
-## Uso del patrón Fábrica (Factory)
+## Sistema de menús modular
 
-Para la creación de entidades como enemigos, ítems, balas y otros objetos del juego, se implementaron **clases fábrica** específicas encargadas de construir instancias configuradas correctamente.
+Las pantallas (MenuScreen, SettingsScreen, GameScreen, etc.) siguen organizadas como módulos reutilizables con lógica común compartida.
+Este aspecto no se ve afectado directamente por el ECS.
 
-**Ejemplos:**
-- `BulletFactory`
-- `EnemyFactory`
+---
+## Gestión de dependencias con GameContext
 
-**Motivaciones:**
-- Evita duplicación de lógica de inicialización.
-- Permite encapsular configuraciones específicas (textura, tamaño, comportamiento).
-- Mejora la mantenibilidad y testeo.
-- Facilita el escalado: si se agregan nuevos tipos de enemigos o proyectiles, basta con extender la fábrica correspondiente.
+Se mantiene GameContext como punto central de dependencias principales del juego (input, managers, etc.).
+Permite:
+
+- Menos uso de static.
+- Mayor modularidad y testeo.
+
+---
 
 ## Idioma del desarrollo y del juego
 
